@@ -112,6 +112,42 @@ api_token: %s
 	}
 }
 
+func TestTailscaleRefreshSkipsDevicesWithoutAddresses(t *testing.T) {
+	tailscale.I_Acknowledge_This_API_Is_Unstable = true
+	authHeader := fmt.Sprintf("Basic %s", base64.StdEncoding.EncodeToString([]byte(tailscaleTestAPIKey+":")))
+	mock := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != authHeader {
+			http.Error(w, "bad application key", http.StatusBadRequest)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Path == "/api/v2/tailnet/-/devices" {
+			_, _ = w.Write([]byte(`{"devices":[
+				{"id":"a","name":"noaddr.foo.bar","addresses":[]},
+				{"id":"b","name":"addr.foo.bar","addresses":["100.64.0.1"]}
+			]}`))
+		}
+	}))
+	defer mock.Close()
+
+	cfgString := fmt.Sprintf(`
+---
+api_url: %s
+api_token: %s
+`, mock.URL, tailscaleTestAPIKey)
+
+	var cfg SDConfig
+	require.NoError(t, yaml.UnmarshalStrict([]byte(cfgString), &cfg))
+
+	d, err := NewDiscovery(&cfg, nil)
+	require.NoError(t, err)
+
+	tgs, err := d.refresh(context.Background())
+	require.NoError(t, err)
+	require.Len(t, tgs, 1)
+	require.Equal(t, model.LabelValue("100.64.0.1"), tgs[0].Labels[model.AddressLabel])
+}
+
 func MockTailscaleAPI(w http.ResponseWriter, r *http.Request) {
 	authHeader := fmt.Sprintf("Basic %s", base64.StdEncoding.EncodeToString([]byte(tailscaleTestAPIKey+":")))
 	if r.Header.Get("Authorization") != authHeader {

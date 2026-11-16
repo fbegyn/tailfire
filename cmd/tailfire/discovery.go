@@ -68,6 +68,12 @@ func (d *Discovery) refresh(ctx context.Context) (list []*targetgroup.Group, err
 	}
 
 	for _, device := range tsDevices {
+		// a device without addresses has no usable target address
+		if len(device.Addresses) == 0 {
+			slog.Warn("skipping device without addresses", "device_id", device.DeviceID, "name", device.Name)
+			continue
+		}
+
 		// Each device forms it's own group since each device has unique labels
 		tg := &targetgroup.Group{
 			// Use a pseudo-URL as source.
@@ -90,13 +96,10 @@ func (d *Discovery) refresh(ctx context.Context) (list []*targetgroup.Group, err
 		}
 
 		// the address has a special label that can be used
-		addr := device.Addresses[0]
-		labels[model.AddressLabel] = model.LabelValue(addr)
+		labels[model.AddressLabel] = model.LabelValue(device.Addresses[0])
 
-		if len(device.Addresses) > 0 {
-			addresses := d.tagSeparator + strings.Join(device.Addresses, d.tagSeparator) + d.tagSeparator
-			labels[tsLabelDeviceAddresses] = model.LabelValue(addresses)
-		}
+		addresses := d.tagSeparator + strings.Join(device.Addresses, d.tagSeparator) + d.tagSeparator
+		labels[tsLabelDeviceAddresses] = model.LabelValue(addresses)
 
 		if len(device.Tags) > 0 {
 			tags := d.tagSeparator + strings.Join(device.Tags, d.tagSeparator) + d.tagSeparator
