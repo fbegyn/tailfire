@@ -23,11 +23,11 @@ import (
 const refreshIntervalHeader = "X-Prometheus-Refresh-Interval-Seconds"
 
 type ServeCmd struct {
-	Port            int    `name:"port" default:"8080" env:"TAILFIRE_PORT" help:"http port for tailfire sd endpoint (default: 8080)"`
-	Host            string `name:"host" default:"localhost" env:"TAILFIRE_HOST" help:"http host for tailfire sd endpoint (default: localhost)"`
-	RefreshUpdate   bool   `name:"refresh-update" default:"true" negatable:"" env:"TAILFIRE_REFRESH_UPDATE" help:"update the refresh interval based on the X-Prometheus-Refresh-Interval header (default: true)"`
-	RefreshInterval int    `name:"refresh.interval" default:"60" env:"TAILFIRE_REFRESH_INTERVAL" help:"initials refresh duration in seconds (default: 60)"`
-	RefreshMin      int    `name:"refresh.min" default:"10" env:"TAILFIRE_REFRESH_MIN" help:"lowest refresh duration in seconds the refresh header can set (default: 10)"`
+	Port            int    `name:"port" default:"8080" env:"TAILFIRE_PORT" help:"http port for tailfire sd endpoint"`
+	Host            string `name:"host" default:"localhost" env:"TAILFIRE_HOST" help:"http host for tailfire sd endpoint"`
+	RefreshUpdate   bool   `name:"refresh-update" default:"true" negatable:"" env:"TAILFIRE_REFRESH_UPDATE" help:"update the refresh interval based on the X-Prometheus-Refresh-Interval-Seconds header (default: true)"`
+	RefreshInterval int    `name:"refresh.interval" default:"60" env:"TAILFIRE_REFRESH_INTERVAL" help:"initial refresh duration in seconds"`
+	RefreshMin      int    `name:"refresh.min" default:"10" env:"TAILFIRE_REFRESH_MIN" help:"lowest refresh duration in seconds the refresh header can set"`
 }
 
 // refresher keeps the cached target groups up to date on a ticker whose

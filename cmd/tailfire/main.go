@@ -5,7 +5,6 @@ import (
 	"os"
 	"time"
 
-	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/common/model"
 
 	"github.com/prometheus/prometheus/discovery/targetgroup"
@@ -21,11 +20,6 @@ var (
 		Tailnet:         "-",
 		TagSeparator:    ",",
 	}
-	failuresCount = prometheus.NewCounter(
-		prometheus.CounterOpts{
-			Name: "tailfire_sd_failures_total",
-			Help: "Number of tailscale service discovery refresh failures.",
-		})
 	serviceTargetGroup []*targetgroup.Group
 )
 

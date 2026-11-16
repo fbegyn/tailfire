@@ -11,8 +11,8 @@ import (
 )
 
 type GenerateCmd struct {
-	OutputFile string      `name:"output.file" default:"tailscale.json" env:"TAILFIRE_OUTPUT_FILE" help:"file to write the tailscale targets too (default: tailscale.json)"`
-	OutputPerm os.FileMode `name:"output.perm" default:"0644" env:"TAILFIRE_OUTPUT_PERM" help:"filepermissions on the outputted file (default: 0644)"`
+	OutputFile string      `name:"output.file" default:"tailscale.json" env:"TAILFIRE_OUTPUT_FILE" help:"file to write the tailscale targets to"`
+	OutputPerm os.FileMode `name:"output.perm" default:"0644" env:"TAILFIRE_OUTPUT_PERM" help:"file permissions of the output file"`
 }
 
 func (g *GenerateCmd) Run(globals *Globals) error {
