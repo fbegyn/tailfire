@@ -1,5 +1,5 @@
 config.yaml
-tailfire
+/tailfire
 tailscale.json
 
 bin/
