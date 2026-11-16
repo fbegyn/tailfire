@@ -5,3 +5,6 @@ tailscale.json
 bin/
 dist/
 TODO.txt
+
+/result
+.direnv
