@@ -14,7 +14,8 @@ var cli struct {
 }
 
 type Globals struct {
-	ConfigFile string `name:"config.file" default:"config.yaml" env:"TAILFIRE_CONFIG_FILE" help:"location of the config path"`
+	ConfigFile string           `name:"config.file" default:"config.yaml" env:"TAILFIRE_CONFIG_FILE" help:"location of the config path"`
+	Version    kong.VersionFlag `name:"version" help:"print the version and exit"`
 }
 
 // flagExplicit reports whether the flag was passed on the command line or

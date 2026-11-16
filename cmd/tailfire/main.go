@@ -13,6 +13,9 @@ import (
 	"tailscale.com/client/tailscale"
 )
 
+// version is overridden at build time with -ldflags "-X main.version=..."
+var version = "0.2.0"
+
 var (
 	DefaultSDConfig = SDConfig{
 		RefreshInterval: model.Duration(60 * time.Second),
@@ -31,7 +34,7 @@ func main() {
 		kong.Description("A Prometheus service discovery tool for Tailscale"),
 		kong.UsageOnError(),
 		kong.Vars{
-			"version": "0.2.0",
+			"version": version,
 		},
 	)
 

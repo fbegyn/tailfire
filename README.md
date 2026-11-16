@@ -19,6 +19,7 @@ A Prometheus service discovery tool for Tailscale
 Flags:
   -h, --help                         Show context-sensitive help.
       --config.file="config.yaml"    location of the config path ($TAILFIRE_CONFIG_FILE)
+      --version                      print the version and exit
 
 Commands:
   serve [flags]
@@ -28,6 +29,13 @@ Commands:
     generate a Prometheus file SD file
 
 Run "tailfire <command> --help" for more information on a command.
+```
+
+To build Tailfire with a specific version (as reported by `--version`), set it
+at build time:
+
+```bash
+go build -ldflags "-X main.version=1.0.0" ./cmd/tailfire
 ```
 
 Tailfire supports two running modes: `serve`, which spins up an endpoint that
@@ -45,6 +53,7 @@ serve a Prometheus HTTP SD endpoint
 Flags:
   -h, --help                         Show context-sensitive help.
       --config.file="config.yaml"    location of the config path ($TAILFIRE_CONFIG_FILE)
+      --version                      print the version and exit
 
       --port=8080                    http port for tailfire sd endpoint ($TAILFIRE_PORT)
       --host="localhost"             http host for tailfire sd endpoint ($TAILFIRE_HOST)
@@ -102,6 +111,7 @@ generate a Prometheus file SD file
 Flags:
   -h, --help                            Show context-sensitive help.
       --config.file="config.yaml"       location of the config path ($TAILFIRE_CONFIG_FILE)
+      --version                         print the version and exit
 
       --output.file="tailscale.json"    file to write the tailscale targets to
                                         ($TAILFIRE_OUTPUT_FILE)
