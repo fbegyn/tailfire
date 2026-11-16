@@ -17,31 +17,41 @@ import (
 
 var tailscaleTestAPIKey = "tskey-foo-bar"
 
-func TestTailscaleRefresh(t *testing.T) {
-	tailscale.I_Acknowledge_This_API_Is_Unstable = true
-	mock := httptest.NewServer(http.HandlerFunc(MockTailscaleAPI))
-	defer mock.Close()
-
-	cfgString := fmt.Sprintf(`
+// testConfigYAML returns a config file pointing at the mock API on url.
+func testConfigYAML(url string) string {
+	return fmt.Sprintf(`
 ---
 api_url: %s
 api_token: %s
-`, mock.URL, tailscaleTestAPIKey)
+`, url, tailscaleTestAPIKey)
+}
+
+// newMockAPI starts a mock Tailscale API server, closed when the test ends.
+func newMockAPI(t *testing.T, handler http.HandlerFunc) *httptest.Server {
+	t.Helper()
+	tailscale.I_Acknowledge_This_API_Is_Unstable = true
+	mock := httptest.NewServer(handler)
+	t.Cleanup(mock.Close)
+	return mock
+}
+
+// newTestDiscovery returns a Discovery backed by a mock API serving handler.
+func newTestDiscovery(t *testing.T, handler http.HandlerFunc) *Discovery {
+	t.Helper()
+	mock := newMockAPI(t, handler)
 
 	var cfg SDConfig
-	require.NoError(t, yaml.UnmarshalStrict([]byte(cfgString), &cfg))
+	require.NoError(t, yaml.UnmarshalStrict([]byte(testConfigYAML(mock.URL)), &cfg))
 
 	d, err := NewDiscovery(&cfg, nil)
-	if err != nil {
-		fmt.Println(err)
-	}
 	require.NoError(t, err)
+	return d
+}
 
-	ctx := context.Background()
-	tgs, err := d.refresh(ctx)
-	if err != nil {
-		fmt.Println(err)
-	}
+func TestTailscaleRefresh(t *testing.T) {
+	d := newTestDiscovery(t, MockTailscaleAPI)
+
+	tgs, err := d.refresh(context.Background())
 	require.NoError(t, err)
 
 	require.Len(t, tgs, 3)
@@ -113,34 +123,10 @@ api_token: %s
 }
 
 func TestTailscaleRefreshSkipsDevicesWithoutAddresses(t *testing.T) {
-	tailscale.I_Acknowledge_This_API_Is_Unstable = true
-	authHeader := fmt.Sprintf("Basic %s", base64.StdEncoding.EncodeToString([]byte(tailscaleTestAPIKey+":")))
-	mock := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("Authorization") != authHeader {
-			http.Error(w, "bad application key", http.StatusBadRequest)
-			return
-		}
-		w.Header().Set("Content-Type", "application/json")
-		if r.URL.Path == "/api/v2/tailnet/-/devices" {
-			_, _ = w.Write([]byte(`{"devices":[
-				{"id":"a","name":"noaddr.foo.bar","addresses":[]},
-				{"id":"b","name":"addr.foo.bar","addresses":["100.64.0.1"]}
-			]}`))
-		}
-	}))
-	defer mock.Close()
-
-	cfgString := fmt.Sprintf(`
----
-api_url: %s
-api_token: %s
-`, mock.URL, tailscaleTestAPIKey)
-
-	var cfg SDConfig
-	require.NoError(t, yaml.UnmarshalStrict([]byte(cfgString), &cfg))
-
-	d, err := NewDiscovery(&cfg, nil)
-	require.NoError(t, err)
+	d := newTestDiscovery(t, mockDevicesAPI(`{"devices":[
+		{"id":"a","name":"noaddr.foo.bar","addresses":[]},
+		{"id":"b","name":"addr.foo.bar","addresses":["100.64.0.1"]}
+	]}`))
 
 	tgs, err := d.refresh(context.Background())
 	require.NoError(t, err)
@@ -148,9 +134,30 @@ api_token: %s
 	require.Equal(t, model.LabelValue("100.64.0.1"), tgs[0].Labels[model.AddressLabel])
 }
 
-func MockTailscaleAPI(w http.ResponseWriter, r *http.Request) {
+// emptyTailscaleAPI serves a tailnet without any devices.
+var emptyTailscaleAPI = mockDevicesAPI(`{"devices":[]}`)
+
+// mockDevicesAPI returns a mock API handler serving body as the device list.
+func mockDevicesAPI(body string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if !mockAuthorized(r) {
+			http.Error(w, "bad application key", http.StatusBadRequest)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Path == "/api/v2/tailnet/-/devices" {
+			_, _ = w.Write([]byte(body))
+		}
+	}
+}
+
+func mockAuthorized(r *http.Request) bool {
 	authHeader := fmt.Sprintf("Basic %s", base64.StdEncoding.EncodeToString([]byte(tailscaleTestAPIKey+":")))
-	if r.Header.Get("Authorization") != authHeader {
+	return r.Header.Get("Authorization") == authHeader
+}
+
+func MockTailscaleAPI(w http.ResponseWriter, r *http.Request) {
+	if !mockAuthorized(r) {
 		http.Error(w, "bad application key", http.StatusBadRequest)
 		return
 	}

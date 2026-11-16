@@ -50,19 +50,9 @@ func (s *ServeCmd) Run(globals *Globals, kctx *kong.Context) error {
 		return fmt.Errorf("failed to create discovery: %w", err)
 	}
 
-	// flags passed explicitly win over the config file, which wins over
-	// the flag defaults
-	port := s.Port
-	if !flagExplicit(kctx, "port") && cfg.Port != 0 {
-		port = cfg.Port
-	}
-	interval := time.Duration(s.RefreshInterval) * time.Second
-	if !flagExplicit(kctx, "refresh.interval") && cfg.RefreshInterval != 0 {
-		interval = time.Duration(cfg.RefreshInterval)
-	}
-	minInterval := time.Duration(s.RefreshMin) * time.Second
-	if interval < minInterval {
-		return fmt.Errorf("refresh interval %s is below the minimum refresh interval %s", interval, minInterval)
+	port, interval, minInterval, err := s.settings(cfg, kctx)
+	if err != nil {
+		return err
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
@@ -109,6 +99,24 @@ func (s *ServeCmd) Run(globals *Globals, kctx *kong.Context) error {
 	}
 	slog.Info("web server shut down cleanly")
 	return nil
+}
+
+// settings resolves the port and refresh intervals. Flags passed explicitly
+// win over the config file, which wins over the flag defaults.
+func (s *ServeCmd) settings(cfg *SDConfig, kctx *kong.Context) (port int, interval, minInterval time.Duration, err error) {
+	port = s.Port
+	if !flagExplicit(kctx, "port") && cfg.Port != 0 {
+		port = cfg.Port
+	}
+	interval = time.Duration(s.RefreshInterval) * time.Second
+	if !flagExplicit(kctx, "refresh.interval") && cfg.RefreshInterval != 0 {
+		interval = time.Duration(cfg.RefreshInterval)
+	}
+	minInterval = time.Duration(s.RefreshMin) * time.Second
+	if interval < minInterval {
+		return 0, 0, 0, fmt.Errorf("refresh interval %s is below the minimum refresh interval %s", interval, minInterval)
+	}
+	return port, interval, minInterval, nil
 }
 
 func (r *refresher) refresh(ctx context.Context) error {
