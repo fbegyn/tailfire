@@ -10,7 +10,6 @@ import (
 	"github.com/prometheus/prometheus/discovery/targetgroup"
 
 	"github.com/alecthomas/kong"
-	"tailscale.com/client/tailscale"
 )
 
 // version is overridden at build time with -ldflags "-X main.version=..."
@@ -27,8 +26,6 @@ var (
 )
 
 func main() {
-	tailscale.I_Acknowledge_This_API_Is_Unstable = true
-
 	appCtx := kong.Parse(&cli,
 		kong.Name("tailfire"),
 		kong.Description("A Prometheus service discovery tool for Tailscale"),

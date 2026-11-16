@@ -12,7 +12,6 @@ import (
 	"github.com/prometheus/common/model"
 	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v2"
-	"tailscale.com/client/tailscale"
 )
 
 var tailscaleTestAPIKey = "tskey-foo-bar"
@@ -29,7 +28,6 @@ api_token: %s
 // newMockAPI starts a mock Tailscale API server, closed when the test ends.
 func newMockAPI(t *testing.T, handler http.HandlerFunc) *httptest.Server {
 	t.Helper()
-	tailscale.I_Acknowledge_This_API_Is_Unstable = true
 	mock := httptest.NewServer(handler)
 	t.Cleanup(mock.Close)
 	return mock

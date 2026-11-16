@@ -27,18 +27,8 @@
         overlays = [ devshell.overlays.default ];
       };
       version = "0.2.0";
-      # tailscale.com requires go >= 1.27.4, which hasn't reached nixpkgs-unstable
-      # yet; drop this override once pkgs.go catches up
-      go = pkgs.go.overrideAttrs (old: rec {
-        version = "1.27.4";
-        src = pkgs.fetchurl {
-          url = "https://go.dev/dl/go${version}.src.tar.gz";
-          hash = "sha256-c8+4VxrsDAEXdofbhxY9Rqog6XeWcncokaoXZU2aYJk=";
-        };
-      });
-      buildGoModule = pkgs.buildGoModule.override {inherit go;};
     in rec {
-      packages.default = buildGoModule {
+      packages.default = pkgs.buildGoModule {
         pname = "tailfire";
         inherit version;
         src = ./.;
@@ -47,7 +37,7 @@
         # the tests only talk to httptest servers on loopback, which the nix
         # sandbox allows, so they can run as part of the build
         doCheck = true;
-        vendorHash = "sha256-q8WoJJaDaGKAsdiObmOHqsScUmgj9AUUR3m4/s9ZKyQ=";
+        vendorHash = "sha256-GhCc0/YZQAEkf1cJ4ykHBKtbe/bDk2IVwvd0B44pjbo=";
         ldflags = [
           "-s" "-w"
           "-X main.version=${version}"
@@ -87,7 +77,7 @@
       devShells.default = pkgs.devshell.mkShell {
         name = "tailfire";
         packages = with pkgs; [
-          go # the overridden 1.27.4 from the let block
+          go
           gofumpt
           go-tools
           git

@@ -2,13 +2,15 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
+	"net/url"
 	"strconv"
 	"strings"
 
 	"github.com/prometheus/common/model"
 	"github.com/prometheus/prometheus/discovery/targetgroup"
-	"tailscale.com/client/tailscale"
+	"tailscale.com/client/tailscale/v2"
 )
 
 const (
@@ -35,6 +37,7 @@ type Discovery struct {
 	tagSeparator string
 	url          string
 	client       *tailscale.Client
+	logger       *slog.Logger
 }
 
 func NewDiscovery(conf *SDConfig, logger *slog.Logger) (*Discovery, error) {
@@ -46,22 +49,28 @@ func NewDiscovery(conf *SDConfig, logger *slog.Logger) (*Discovery, error) {
 		conf.URL = "https://api.tailscale.com"
 	}
 
-	tsClient := tailscale.NewClient(
-		conf.Tailnet,
-		tailscale.APIKey(conf.APIToken),
-	)
-	tsClient.BaseURL = conf.URL
+	baseURL, err := url.Parse(conf.URL)
+	if err != nil {
+		return nil, fmt.Errorf("invalid API URL %q: %w", conf.URL, err)
+	}
+
+	tsClient := &tailscale.Client{
+		BaseURL: baseURL,
+		APIKey:  conf.APIToken,
+		Tailnet: conf.Tailnet,
+	}
 
 	d := &Discovery{
 		client:       tsClient,
 		url:          conf.URL,
 		tagSeparator: conf.TagSeparator,
+		logger:       logger,
 	}
 	return d, nil
 }
 
 func (d *Discovery) refresh(ctx context.Context) (list []*targetgroup.Group, err error) {
-	tsDevices, err := d.client.Devices(ctx, tailscale.DeviceDefaultFields)
+	tsDevices, err := d.client.Devices().List(ctx)
 	if err != nil {
 		failuresCount.Inc()
 		return nil, err
@@ -70,7 +79,7 @@ func (d *Discovery) refresh(ctx context.Context) (list []*targetgroup.Group, err
 	for _, device := range tsDevices {
 		// a device without addresses has no usable target address
 		if len(device.Addresses) == 0 {
-			slog.Warn("skipping device without addresses", "device_id", device.DeviceID, "name", device.Name)
+			d.logger.Warn("skipping device without addresses", "device_id", device.ID, "name", device.Name)
 			continue
 		}
 
@@ -82,7 +91,7 @@ func (d *Discovery) refresh(ctx context.Context) (list []*targetgroup.Group, err
 
 		// labelset to hold the actual metadata labels
 		labels := model.LabelSet{
-			tsLabelDeviceID:                        model.LabelValue(device.DeviceID),
+			tsLabelDeviceID:                        model.LabelValue(device.ID),
 			tsLabelDeviceOS:                        model.LabelValue(device.OS),
 			tsLabelDeviceClientVersion:             model.LabelValue(device.ClientVersion),
 			tsLabelDeviceName:                      model.LabelValue(device.Name),
